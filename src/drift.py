@@ -24,10 +24,10 @@ def simulate_class_drift(
     target_good_ratio: float = 0.90,
     random_state: int = 42,
 ) -> tuple[pd.DataFrame, pd.Series]:
-    """Имитация дрейфа: меняем и классы, и распределение признаков."""
+    """Создаем дрейф данных."""
     rng = np.random.default_rng(random_state)
 
-    # 1. Сдвиг классов (как было)
+    # 1. Сдвиг классов (передискретизация good)
     good_idx = y[y == 1].index.to_numpy()
     bad_idx = y[y == 0].index.to_numpy()
     n_total = len(y)
@@ -42,20 +42,19 @@ def simulate_class_drift(
     X_drift = X.loc[idx].reset_index(drop=True).copy()
     y_drift = y.loc[idx].reset_index(drop=True)
 
-    # 2. Сдвиг признаков (Feature Drift)
-    # Увеличиваем возраст (стареющая популяция)
-    if "age" in X_drift.columns:
-        X_drift["age"] = X_drift["age"] + rng.integers(10, 20, size=len(X_drift))
+    # 2. Сдвиг признаков
+    # Числовые: умножаем на случайный коэффициент от 3 до 10
+    numeric_cols = X_drift.select_dtypes(include=[np.number]).columns
+    for col in numeric_cols:
+        X_drift[col] = X_drift[col] * rng.uniform(3.0, 10.0)
 
-    # Увеличиваем сумму кредита в 1.5 раза (инфляция/рост запросов)
-    if "credit_amount" in X_drift.columns:
-        X_drift["credit_amount"] = X_drift["credit_amount"] * 1.5
-
-    # Меняем категориальный признак (например, цель кредита)
-    if "purpose" in X_drift.columns:
-        # Заменяем 30% случайных значений на другую категорию
-        mask = rng.random(len(X_drift)) < 0.3
-        X_drift.loc[mask, "purpose"] = "business"
+    # Категориальные: заменяем случайные 70% значений на первое попавшееся
+    cat_cols = X_drift.select_dtypes(include=["category", "object"]).columns
+    for col in cat_cols:
+        mask = rng.random(len(X_drift)) < 0.7
+        # Берем случайную категорию из этой же колонки
+        random_val = X_drift[col].dropna().sample(1, random_state=random_state).values[0]
+        X_drift.loc[mask, col] = random_val
 
 def detect_drift(ref_df,cur_df):
     """Запускает Evidently DataDriftPreset и извлекает результат.
