@@ -18,43 +18,50 @@ class DriftResult:
     drift_share: float
     drifted_columns: list[str]
 
-
 def simulate_class_drift(
     X: pd.DataFrame,
     y: pd.Series,
     target_good_ratio: float = 0.90,
     random_state: int = 42,
 ) -> tuple[pd.DataFrame, pd.Series]:
-    """Передискретизирует класс good, имитируя сдвиг распределения классов.
-
-    Возвращает новые X и y с заданной долей good (target_good_ratio).
-    """
+    """Имитация дрейфа: меняем и классы, и распределение признаков."""
     rng = np.random.default_rng(random_state)
 
+    # 1. Сдвиг классов (как было)
     good_idx = y[y == 1].index.to_numpy()
     bad_idx = y[y == 0].index.to_numpy()
-
     n_total = len(y)
     n_good = int(n_total * target_good_ratio)
     n_bad = n_total - n_good
-
+    
     sampled_good = rng.choice(good_idx, size=n_good, replace=True)
     sampled_bad = rng.choice(bad_idx, size=n_bad, replace=True)
-
     idx = np.concatenate([sampled_good, sampled_bad])
     rng.shuffle(idx)
+    
+    X_drift = X.loc[idx].reset_index(drop=True).copy()
+    y_drift = y.loc[idx].reset_index(drop=True)
 
-    return X.loc[idx].reset_index(drop=True), y.loc[idx].reset_index(drop=True)
+    # 2. Сдвиг признаков (Feature Drift)
+    # Увеличиваем возраст (стареющая популяция)
+    if "age" in X_drift.columns:
+        X_drift["age"] = X_drift["age"] + rng.integers(10, 20, size=len(X_drift))
 
+    # Увеличиваем сумму кредита в 1.5 раза (инфляция/рост запросов)
+    if "credit_amount" in X_drift.columns:
+        X_drift["credit_amount"] = X_drift["credit_amount"] * 1.5
+
+    # Меняем категориальный признак (например, цель кредита)
+    if "purpose" in X_drift.columns:
+        # Заменяем 30% случайных значений на другую категорию
+        mask = rng.random(len(X_drift)) < 0.3
+        X_drift.loc[mask, "purpose"] = "business"
 
 def detect_drift(
     ref_df: pd.DataFrame,
     cur_df: pd.DataFrame,
 ) -> DriftResult:
     """Запускает Evidently DataDriftPreset и извлекает результат.
-
-    В Evidently >= 0.7 Report.run() возвращает Snapshot, а не Report.
-    Результаты извлекаются через snapshot.dict().
     """
     report = Report(metrics=[DataDriftPreset()])
     snapshot = report.run(reference_data=ref_df, current_data=cur_df)
