@@ -57,10 +57,7 @@ def simulate_class_drift(
         mask = rng.random(len(X_drift)) < 0.3
         X_drift.loc[mask, "purpose"] = "business"
 
-def detect_drift(
-    ref_df: pd.DataFrame,
-    cur_df: pd.DataFrame,
-) -> DriftResult:
+def detect_drift(ref_df,cur_df):
     """Запускает Evidently DataDriftPreset и извлекает результат.
     """
     report = Report(metrics=[DataDriftPreset()])
