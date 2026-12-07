@@ -56,9 +56,10 @@ def simulate_class_drift(
         random_val = X_drift[col].dropna().sample(1, random_state=random_state).values[0]
         X_drift.loc[mask, col] = random_val
 
-def detect_drift(ref_df,cur_df):
-    """Запускает Evidently DataDriftPreset и извлекает результат.
-    """
+def detect_drift(ref_df: pd.DataFrame, cur_df: pd.DataFrame) -> DriftResult:
+    from evidently import Report
+    from evidently.presets import DataDriftPreset
+
     report = Report(metrics=[DataDriftPreset()])
     snapshot = report.run(reference_data=ref_df, current_data=cur_df)
     result = snapshot.dict()
@@ -71,15 +72,30 @@ def detect_drift(ref_df,cur_df):
         metric_name = str(metric.get("metric_name", ""))
         value = metric.get("value", {})
 
+        # 1. Ищем общую статистику
         if "DriftedColumnsCount" in metric_name and isinstance(value, dict):
             drift_share = float(value.get("share", 0.0))
-            dataset_drift = drift_share >= 0.5
+            dataset_drift = value.get("count", 0) > 0  # Если есть хоть один дрейф
 
+        # 2. Ищем конкретные колонки
         if "ValueDrift" in metric_name:
             config = metric.get("config", {})
             column = str(config.get("column", ""))
-            if column:
+            
+            # В Evidently 0.7+ value — это словарь с результатами теста
+            if isinstance(value, dict):
+                # Проверяем флаг, который ставит сам Evidently
+                if value.get("drift_detected", False):
+                    drifted_columns.append(column)
+            # В некоторых версиях value — это просто p-value
+            elif isinstance(value, (int, float)) and value < 0.05:
                 drifted_columns.append(column)
+
+    if len(drifted_columns) > 0:
+        dataset_drift = True
+        if drift_share == 0.0:
+            # Считаем долю вручную (сколько нашли / всего колонок)
+            drift_share = len(drifted_columns) / len(ref_df.columns)
 
     return DriftResult(
         dataset_drift=dataset_drift,
