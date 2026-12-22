@@ -1,0 +1,34 @@
+groups:
+  - name: model_fairness_alerts
+    rules:
+      - alert: LowF1Score
+        expr: model_f1_score{dataset="drifted", sex="all"} < 0.80
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Метрика F1 упала ниже 0.80"
+          description: "F1 на дрифтованных данных {{ $value }} (порог 0.80)"
+
+      - alert: LowF1ScoreReference
+        expr: model_f1_score{dataset="reference", sex="all"} < 0.80
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Референс F1 ниже 0.80"
+          description: "F1 на референсных значениях {{ $value }}"
+
+      - alert: FairnessGapHigh
+        expr: |
+          abs(
+            model_f1_score{dataset="reference", sex="male"}
+            -
+            model_f1_score{dataset="reference", sex="female"}
+          ) > 0.10
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Разница F1 между полами превышает 0.10"
+          description: "Разница между мужчинами и женщинами : {{ $value }}"

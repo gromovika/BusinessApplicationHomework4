@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Env
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Prometheus / Alertmanager runtime
+data/
+prometheus-data/
+alertmanager-data/
+*.log
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/

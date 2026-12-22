@@ -1,44 +1,27 @@
-# BusinessApplicationHomework4
-ДЗ 4 по курсу Бизнес-применение ИИ, магистратура УРФУ
+# Credit Monitoring Pipeline
 
-# Credit Model Monitoring
+ML-мониторинг для датасета `credit-g`: CatBoost → Evidently → Fairlearn → Prometheus → Alertmanager.
 
-Пайплайн мониторинга модели кредитного скоринга на датасете `credit-g`:
-CatBoost → имитация дрейфа → обнаружение дрейфа Evidently → оценка fairness → экспорт F1 в Prometheus → алерты.
+## Запуск в GitHub Codespaces
 
-## Стек
-
-- **Модель:** CatBoost (бинарная классификация, нативная поддержка категориальных признаков)
-- **Данные:** `sklearn.datasets.fetch_openml("credit-g")`
-- **Дрейф:** Evidently (`DataDriftPreset`)
-- **Fairness:** Fairlearn (`demographic_parity_difference`, `equalized_odds_difference`)
-- **Метрики:** `prometheus_client`
-- **Управление зависимостями:** Poetry
-- **Линтеры/форматтеры:** Ruff, Mypy, Pre-commit
-- **Тесты:** Pytest
-
-## Требования
-
-- Python 3.11–3.12 (CatBoost и Evidently не имеют стабильных колёс под 3.13)
-- Poetry ≥ 1.8
-- Git
-
-## Установка
+### 1. Установка инструментов
 
 ```bash
-# 1. Клонировать репозиторий
-git clone <repo-url>
-cd credit-model-monitoring
+# Poetry
+curl -sSL https://install.python-poetry.org | python3 -
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+source ~/.bashrc
 
-# 2. Установить зависимости (включая dev-группу)
-poetry install
+# Git LFS (если репозиторий его требует)
+sudo apt update && sudo apt install -y git-lfs && git lfs install
 
-# 3. Активировать виртуальное окружение Poetry
-poetry shell
+# Prometheus
+cd /tmp
+wget https://github.com/prometheus/prometheus/releases/download/v2.53.0/prometheus-2.53.0.linux-amd64.tar.gz
+tar xzf prometheus-2.53.0.linux-amd64.tar.gz
+sudo mv prometheus-2.53.0.linux-amd64/{prometheus,promtool} /usr/local/bin/
 
-# 4. Настроить переменные окружения
-cp .env.example .env
-# при необходимости отредактируйте .env (например, PROMETHEUS_PORT)
-
-# 5. Установить git-хуки pre-commit
-poetry run pre-commit install
+# Alertmanager
+wget https://github.com/prometheus/alertmanager/releases/download/v0.27.0/alertmanager-0.27.0.linux-amd64.tar.gz
+tar xzf alertmanager-0.27.0.linux-amd64.tar.gz
+sudo mv alertmanager-0.27.0.linux-amd64/{alertmanager,amtool} /usr/local/bin/
