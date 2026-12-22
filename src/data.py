@@ -1,45 +1,61 @@
-"""Загрузка и подготовка датасета credit-g."""
-
-from __future__ import annotations
-
-from dataclasses import dataclass
-
+"""Загрузка credit-g и имитация дрейфа классов и признаков."""
+import numpy as np
 import pandas as pd
 from sklearn.datasets import fetch_openml
 from sklearn.model_selection import train_test_split
 
-
-@dataclass(frozen=True)
-class Dataset:
-    """Контейнер с обучающей и тестовой выборками."""
-
-    X_train: pd.DataFrame
-    X_test: pd.DataFrame
-    y_train: pd.Series
-    y_test: pd.Series
-    cat_features: list[str]
+from src.config import settings
 
 
-def load_credit_g(test_size: float = 0.3, random_state: int = 42) -> Dataset:
-    """Загружает credit-g и делит на train/test со стратификацией.
-
-    Целевая переменная: good=1, bad=0.
-    Категориальные признаки определяются автоматически по dtype.
-    """
+def load_credit_g() -> tuple[pd.DataFrame, pd.Series]:
     data = fetch_openml("credit-g", version=1, as_frame=True)
-    X: pd.DataFrame = data.data
-    y: pd.Series = (data.target == "good").astype(int)
+    X = data.data
+    y = (data.target == "good").astype(int)
+    return X, y
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state, stratify=y
+
+def split(X: pd.DataFrame, y: pd.Series):
+    return train_test_split(
+        X, y,
+        test_size=settings.test_size,
+        random_state=settings.random_seed,
+        stratify=y,
     )
 
-    cat_features = X.select_dtypes(include=["category", "object"]).columns.tolist()
 
-    return Dataset(
-        X_train=X_train,
-        X_test=X_test,
-        y_train=y_train,
-        y_test=y_test,
-        cat_features=cat_features,
-    )
+def simulate_class_drift(
+    X: pd.DataFrame,
+    y: pd.Series,
+    target_good_ratio: float | None = None,
+    feature_shift: float = 5.0,
+) -> tuple[pd.DataFrame, pd.Series]:
+    """
+    Имитирует дрейф:
+    - меняет распределение классов (передискретизация good);
+    - сдвигает несколько числовых признаков, чтобы Evidently зафиксировал feature drift.
+    """
+    ratio = target_good_ratio if target_good_ratio is not None else settings.drift_good_ratio
+    rng = np.random.default_rng(settings.random_seed)
+
+    good_idx = y[y == 1].index
+    bad_idx = y[y == 0].index
+    n_total = len(y)
+    n_good = int(n_total * ratio)
+    n_bad = n_total - n_good
+
+    idx = np.concatenate([
+        rng.choice(good_idx, size=n_good, replace=True),
+        rng.choice(bad_idx, size=n_bad, replace=True),
+    ])
+    rng.shuffle(idx)
+
+    X_drift = X.loc[idx].reset_index(drop=True).copy()
+    y_drift = y.loc[idx].reset_index(drop=True).copy()
+
+    # Сдвигаем несколько числовых признаков — гарантирует dataset_drift=True
+    numeric_cols = ["credit_amount", "duration", "age", "installment_commitment"]
+    for c in numeric_cols:
+        if c in X_drift.columns:
+            X_drift[c] = X_drift[c] * feature_shift
+
+    return X_drift, y_drift
