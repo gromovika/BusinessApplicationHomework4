@@ -1,12 +1,20 @@
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'Hellohandsomepostman@gmail.com'
+  smtp_auth_username: 'Hellohandsomepostman@gmail.com'
+  smtp_auth_password: 'ujwx zndg vdsh iszj'
+  smtp_require_tls: true
+
 route:
-  receiver: 'default'
+  receiver: 'email-notifications'
   group_by: ['alertname']
   group_wait: 10s
   group_interval: 1m
   repeat_interval: 5m
 
 receivers:
-  - name: 'default'
-    webhook_configs:
-      - url: 'hellohandsomepostman@gmail.com'
+  - name: 'email-notifications'
+    email_configs:
+      - to: 'Hellohandsomepostman@gmail.com'
         send_resolved: true
